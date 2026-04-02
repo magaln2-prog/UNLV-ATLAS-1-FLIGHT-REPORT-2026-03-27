@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ATLAS-1 Flight Report · {{DATE}}</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap');
+
+  :root {
+    --bg:      #0a0d12;
+    --surface: #111520;
+    --border:  #1e2535;
+    --accent:  #00d4ff;
+    --green:   #7cfc6a;
+    --orange:  #ff6b35;
+    --yellow:  #ffb347;
+    --dim:     #4a5568;
+    --text:    #c8d6e5;
+    --bright:  #eaf2fb;
+    --mono:    'Space Mono', monospace;
+    --sans:    'DM Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.6;
+  }
+
+  header {
+    padding: 48px 48px 36px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 24px;
+  }
+
+  .mission-id {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+
+  h1 {
+    font-family: var(--mono);
+    font-size: clamp(26px, 4vw, 44px);
+    font-weight: 700;
+    color: var(--bright);
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+
+  h1 span { color: var(--accent); }
+
+  .header-meta {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--dim);
+    margin-top: 10px;
+    letter-spacing: 0.05em;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 18px;
+    border-radius: 4px;
+    background: rgba(124,252,106,0.08);
+    border: 1px solid rgba(124,252,106,0.3);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--green);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 6px var(--green);
+  }
+
+  main { max-width: 1200px; margin: 0 auto; padding: 40px 32px 80px; }
+
+  section { margin-bottom: 56px; }
+
+  .section-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 18px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stat-card::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px; height: 100%;
+    background: var(--accent);
+  }
+
+  .stat-card.green::after  { background: var(--green); }
+  .stat-card.orange::after { background: var(--orange); }
+  .stat-card.yellow::after { background: var(--yellow); }
+
+  .stat-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-bottom: 8px;
+  }
+
+  .stat-value {
+    font-family: var(--mono);
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--bright);
+    line-height: 1;
+  }
+
+  .stat-sub {
+    font-size: 11px;
+    color: var(--dim);
+    margin-top: 5px;
+    font-family: var(--mono);
+  }
+
+  .chart-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  @media (max-width: 680px) { .chart-grid { grid-template-columns: 1fr; } }
+
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 20px;
+  }
+
+  .chart-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-bottom: 14px;
+  }
+
+  .chart-wrap { position: relative; height: 220px; }
+
+  .error-box {
+    background: var(--surface);
+    border: 1px solid rgba(255,107,53,0.3);
+    border-radius: 6px;
+    padding: 16px 20px;
+    margin-bottom: 8px;
+  }
+
+  .error-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+
+  .error-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--orange);
+    box-shadow: 0 0 6px var(--orange);
+    flex-shrink: 0;
+  }
+
+  .error-seq  { font-family: var(--mono); font-size: 11px; color: var(--orange); }
+  .error-time { font-family: var(--mono); font-size: 11px; color: var(--dim); margin-left: auto; }
+  .error-msg  { font-family: var(--mono); font-size: 11px; color: var(--dim); word-break: break-all; }
+
+  .schema-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 12px;
+  }
+
+  .schema-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px 18px;
+  }
+
+  .schema-name {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+
+  .schema-fields { list-style: none; }
+
+  .schema-fields li {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--dim);
+    padding: 3px 0;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .schema-fields li:last-child { border-bottom: none; }
+  .field-type  { color: #7a6faa; }
+  .schema-rows { margin-top: 10px; font-family: var(--mono); font-size: 10px; color: var(--green); }
+
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 24px 48px;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .footer-text { font-family: var(--mono); font-size: 11px; color: var(--dim); }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="mission-id">Mission Log · UNLVCUBE1 HAB Program</div>
+    <h1>ATLAS<span>-1</span><br>Flight Report</h1>
+    <div class="header-meta">{{DATE}} · {{TIME_START}} – {{TIME_END}} UTC · {{TOTAL_FRAMES}} Frames</div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:12px;align-items:flex-end;">
+    <div class="badge"><span class="dot"></span>Data Nominal</div>
+    <div style="font-family:var(--mono);font-size:11px;color:var(--dim);text-align:right;">
+      Radio TX: {{TX_SUCCESS}}/{{TOTAL_FRAMES}} success<br>
+      Camera errors: {{TOTAL_ERRORS}} frames
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <section>
+    <div class="section-label">01 · Flight Summary</div>
+    <div class="stat-grid">
+      <div class="stat-card green">
+        <div class="stat-label">Total Frames</div>
+        <div class="stat-value">{{TOTAL_FRAMES}}</div>
+        <div class="stat-sub">{{TIME_START}} → {{TIME_END}} UTC</div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-label">Radio TX Success</div>
+        <div class="stat-value">100%</div>
+        <div class="stat-sub">{{TX_SUCCESS}} / {{TOTAL_FRAMES}} packets</div>
+      </div>
+      <div class="stat-card orange">
+        <div class="stat-label">Camera Errors</div>
+        <div class="stat-value">{{TOTAL_ERRORS}}</div>
+        <div class="stat-sub">{{ERROR_PCT}}% of frames</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Pressure Range</div>
+        <div class="stat-value">{{PRES_MIN}}–{{PRES_MAX}}</div>
+        <div class="stat-sub">hPa</div>
+      </div>
+      <div class="stat-card orange">
+        <div class="stat-label">Temp Range</div>
+        <div class="stat-value">{{TEMP_MIN}}–{{TEMP_MAX}}</div>
+        <div class="stat-sub">°C · avg {{TEMP_AVG}}°C</div>
+      </div>
+      <div class="stat-card yellow">
+        <div class="stat-label">Battery Drop</div>
+        <div class="stat-value">{{BATT_MAX}}→{{BATT_MIN}}</div>
+        <div class="stat-sub">V · {{BATT_PCT_MAX}}% → {{BATT_PCT_MIN}}%</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">CPU Temp Range</div>
+        <div class="stat-value">{{CPU_MIN}}–{{CPU_MAX}}</div>
+        <div class="stat-sub">°C</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Humidity Range</div>
+        <div class="stat-value">{{HUM_MIN}}–{{HUM_MAX}}</div>
+        <div class="stat-sub">%</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-label">02 · Time Series Charts</div>
+    <div class="chart-grid">
+      <div class="chart-card">
+        <div class="chart-title">Pressure (hPa)</div>
+        <div class="chart-wrap"><canvas id="pressureChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Temperature (°C)</div>
+        <div class="chart-wrap"><canvas id="tempChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Battery Voltage (V)</div>
+        <div class="chart-wrap"><canvas id="battChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">CPU Temperature (°C)</div>
+        <div class="chart-wrap"><canvas id="cpuChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Humidity (%)</div>
+        <div class="chart-wrap"><canvas id="humidChart"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-label">03 · Error Log — {{TOTAL_ERRORS}} Camera Timeouts</div>
+    {{ERROR_LOG_HTML}}
+  </section>
+
+  <section>
+    <div class="section-label">04 · Database Schema</div>
+    <div class="schema-grid">
+      <div class="schema-card">
+        <div class="schema-name">environment</div>
+        <ul class="schema-fields">
+          <li><span>sequence_id</span><span class="field-type">INTEGER</span></li>
+          <li><span>timestamp_utc</span><span class="field-type">TEXT</span></li>
+          <li><span>temperature_c</span><span class="field-type">REAL</span></li>
+          <li><span>humidity_pct</span><span class="field-type">REAL</span></li>
+          <li><span>pressure_hpa</span><span class="field-type">REAL</span></li>
+        </ul>
+        <div class="schema-rows">972 rows</div>
+      </div>
+      <div class="schema-card">
+        <div class="schema-name">light</div>
+        <ul class="schema-fields">
+          <li><span>sequence_id</span><span class="field-type">INTEGER</span></li>
+          <li><span>timestamp_utc</span><span class="field-type">TEXT</span></li>
+          <li><span>lux</span><span class="field-type">REAL</span></li>
+          <li><span>infrared</span><span class="field-type">REAL</span></li>
+          <li><span>visible</span><span class="field-type">REAL</span></li>
+          <li><span>uv_raw</span><span class="field-type">REAL</span></li>
+          <li><span>ambient_light_raw</span><span class="field-type">REAL</span></li>
+        </ul>
+        <div class="schema-rows">972 rows</div>
+      </div>
+      <div class="schema-card">
+        <div class="schema-name">imu</div>
+        <ul class="schema-fields">
+          <li><span>sequence_id</span><span class="field-type">INTEGER</span></li>
+          <li><span>timestamp_utc</span><span class="field-type">TEXT</span></li>
+          <li><span>accel_x / y / z</span><span class="field-type">REAL</span></li>
+          <li><span>gyro_x / y / z</span><span class="field-type">REAL</span></li>
+        </ul>
+        <div class="schema-rows">972 rows</div>
+      </div>
+      <div class="schema-card">
+        <div class="schema-name">power</div>
+        <ul class="schema-fields">
+          <li><span>sequence_id</span><span class="field-type">INTEGER</span></li>
+          <li><span>timestamp_utc</span><span class="field-type">TEXT</span></li>
+          <li><span>battery_v</span><span class="field-type">REAL</span></li>
+          <li><span>battery_a</span><span class="field-type">REAL</span></li>
+          <li><span>battery_pct</span><span class="field-type">INTEGER</span></li>
+          <li><span>remaining_mah</span><span class="field-type">INTEGER</span></li>
+          <li><span>remaining_min</span><span class="field-type">INTEGER</span></li>
+        </ul>
+        <div class="schema-rows">972 rows</div>
+      </div>
+      <div class="schema-card">
+        <div class="schema-name">pi_health</div>
+        <ul class="schema-fields">
+          <li><span>sequence_id</span><span class="field-type">INTEGER</span></li>
+          <li><span>cpu_temp_c</span><span class="field-type">REAL</span></li>
+          <li><span>uptime_s</span><span class="field-type">REAL</span></li>
+          <li><span>mem_total_mb</span><span class="field-type">REAL</span></li>
+          <li><span>mem_free_mb</span><span class="field-type">REAL</span></li>
+          <li><span>disk_free_mb</span><span class="field-type">REAL</span></li>
+          <li><span>undervoltage_now</span><span class="field-type">INTEGER</span></li>
+          <li><span>throttled_now</span><span class="field-type">INTEGER</span></li>
+        </ul>
+        <div class="schema-rows">972 rows</div>
+      </div>
+      <div class="schema-card">
+        <div class="schema-name">radio</div>
+        <ul class="schema-fields">
+          <li><span>sequence_id</span><span class="field-type">INTEGER</span></li>
+          <li><span>enabled</span><span class="field-type">INTEGER</span></li>
+          <li><span>tx_success</span><span class="field-type">INTEGER</span></li>
+          <li><span>msg_id</span><span class="field-type">INTEGER</span></li>
+          <li><span>frags_total</span><span class="field-type">INTEGER</span></li>
+          <li><span>frags_sent</span><span class="field-type">INTEGER</span></li>
+        </ul>
+        <div class="schema-rows">972 rows</div>
+      </div>
+      <div class="schema-card">
+        <div class="schema-name">errors</div>
+        <ul class="schema-fields">
+          <li><span>sequence_id</span><span class="field-type">INTEGER</span></li>
+          <li><span>timestamp_utc</span><span class="field-type">TEXT</span></li>
+          <li><span>error_type</span><span class="field-type">TEXT</span></li>
+          <li><span>error_message</span><span class="field-type">TEXT</span></li>
+        </ul>
+        <div class="schema-rows">81 rows</div>
+      </div>
+      <div class="schema-card">
+        <div class="schema-name">images</div>
+        <ul class="schema-fields">
+          <li><span>sequence_id</span><span class="field-type">INTEGER</span></li>
+          <li><span>captured</span><span class="field-type">INTEGER</span></li>
+          <li><span>path</span><span class="field-type">TEXT</span></li>
+          <li><span>error</span><span class="field-type">TEXT</span></li>
+        </ul>
+        <div class="schema-rows">972 rows · 0 captured</div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="footer-text">ATLAS-1 · UNLVCUBE1 HAB · {{DATE}}</div>
+  <div class="footer-text">Generated from ATLAS1_Flight_20260327.db · {{TOTAL_FRAMES}} records</div>
+</footer>
+
+<script>
+const LABELS   = {{LABELS}};
+const PRESSURE = {{PRESSURE}};
+const TEMP     = {{TEMP}};
+const BATT     = {{BATT}};
+const CPU      = {{CPU}};
+const HUMID    = {{HUMID}};
+
+const defaults = {
+  responsive: true,
+  maintainAspectRatio: false,
+  animation: false,
+  plugins: { legend: { display: false } },
+  scales: {
+    x: {
+      ticks: {
+        color: '#4a5568',
+        font: { family: 'Space Mono', size: 9 },
+        maxTicksLimit: 8,
+        maxRotation: 0
+      },
+      grid: { color: '#1e2535' }
+    },
+    y: {
+      ticks: { color: '#4a5568', font: { family: 'Space Mono', size: 9 } },
+      grid: { color: '#1e2535' }
+    }
+  }
+};
+
+function makeChart(id, data, color) {
+  new Chart(document.getElementById(id), {
+    type: 'line',
+    data: {
+      labels: LABELS,
+      datasets: [{
+        data: data,
+        borderColor: color,
+        borderWidth: 1.5,
+        pointRadius: 0,
+        tension: 0.3
+      }]
+    },
+    options: defaults
+  });
+}
+
+makeChart('pressureChart', PRESSURE, '#00d4ff');
+makeChart('tempChart',     TEMP,     '#ff6b35');
+makeChart('battChart',     BATT,     '#ffb347');
+makeChart('cpuChart',      CPU,      '#7cfc6a');
+makeChart('humidChart',    HUMID,    '#a78bfa');
+</script>
+
+</body>
+</html>

@@ -1,11 +1,13 @@
 import sqlite3
 import json
 
+#note line 43 if youd like to change the amount of data we are sorting
+
+#connect to database
 conn = sqlite3.connect("ATLAS1_Flight_20260327.db")
 cursor = conn.cursor()
 
-# ── Summary stats ────────────────────────────────────────────────
-
+# ── Stats ────────────────────────────────────────────────────────
 cursor.execute("SELECT COUNT(*) FROM environment")
 total_frames = cursor.fetchone()[0]
 
@@ -36,77 +38,81 @@ tx_success = cursor.fetchone()[0]
 cursor.execute("SELECT COUNT(*) FROM errors")
 total_errors = cursor.fetchone()[0]
 
-cursor.execute("SELECT COUNT(DISTINCT error_type) FROM errors")
-error_types = cursor.fetchone()[0]
-
-print("Stats gathered successfully!")
-print(f"  Frames: {total_frames}")
-print(f"  Temp range: {temp_min:.1f} to {temp_max:.1f} C")
-print(f"  Pressure range: {pres_min:.1f} to {pres_max:.1f} hPa")
-print(f"  Battery: {batt_max:.3f} to {batt_min:.3f} V")
-print(f"  TX success: {tx_success}")
-print(f"  Errors: {total_errors}")
-
-# ── Time series data for charts ──────────────────────────────────
-
-#quering what we currently have by power and pi health, based on every 5th sequence
-#NOTE we are doing every 5th sequence if we wanted all 900 we can do that just this
-#section would need change
+# ── Chart data ───────────────────────────────────────────────────
+#HERE we are doing every 5th sequence if for whatever reason we needed
+#all 900 we would change the %5 to whatever you need.
 cursor.execute("""
-    SELECT
-        e.sequence_id,
-        e.timestamp_utc,
-        e.pressure_hpa,
-        e.temperature_c,
-        e.humidity_pct,
-        p.battery_v,
-        h.cpu_temp_c
+    SELECT e.sequence_id, e.timestamp_utc, e.pressure_hpa,
+           e.temperature_c, e.humidity_pct, p.battery_v, h.cpu_temp_c
     FROM environment e
-    JOIN power    p ON e.sequence_id = p.sequence_id
+    JOIN power     p ON e.sequence_id = p.sequence_id
     JOIN pi_health h ON e.sequence_id = h.sequence_id
     WHERE e.sequence_id % 5 = 0
     ORDER BY e.sequence_id ASC
 """)
-
 chart_rows = cursor.fetchall()
+labels   = [row[1][11:19] for row in chart_rows]
+pressure = [round(row[2], 2) for row in chart_rows]
+temp     = [round(row[3], 2) for row in chart_rows]
+humidity = [round(row[4], 3) for row in chart_rows]
+batt     = [round(row[5], 3) for row in chart_rows]
+cpu      = [round(row[6], 1) for row in chart_rows]
 
-# Split into individual lists, one per chart line
-timestamps    = [row[1] for row in chart_rows]
-pressure      = [round(row[2], 2) for row in chart_rows]
-temperature   = [round(row[3], 2) for row in chart_rows]
-humidity      = [round(row[4], 3) for row in chart_rows]
-battery_v     = [round(row[5], 3) for row in chart_rows]
-cpu_temp      = [round(row[6], 1) for row in chart_rows]
-
-# Make timestamps readable — just keep the time part HH:MM:SS
-labels = [t[11:19] for t in timestamps]
-
-print(f"\nChart data gathered: {len(chart_rows)} points")
-print(f"  First label: {labels[0]}")
-print(f"  Last label:  {labels[-1]}")
-
-# ── Error log data ───────────────────────────────────────────────
-
+# ── Error log HTML ───────────────────────────────────────────────
 cursor.execute("""
     SELECT sequence_id, timestamp_utc, error_type, error_message
-    FROM errors
-    ORDER BY sequence_id ASC
+    FROM errors ORDER BY sequence_id ASC
 """)
-
-error_rows = cursor.fetchall()
-
-# Pull just the time part from the timestamp for display
-error_log = []
-for row in error_rows:
-    error_log.append({
-        "seq":     row[0],
-        "time":    row[1][11:19],
-        "type":    row[2],
-        "message": row[3][:80]
-    })
-
-print(f"\nError log gathered: {len(error_log)} entries")
-print(f"  First error at seq {error_log[0]['seq']} ({error_log[0]['time']})")
-print(f"  Last error at seq  {error_log[-1]['seq']} ({error_log[-1]['time']})")
+error_html = ""
+for row in cursor.fetchall():
+    error_html += f"""
+    <div class="error-box">
+      <div class="error-header">
+        <div class="error-dot"></div>
+        <div class="error-seq">SEQ {row[0]} · {row[2].upper()}</div>
+        <div class="error-time">{row[1][11:19]} UTC</div>
+      </div>
+      <div class="error-msg">{str(row[3])[:80]}</div>
+    </div>"""
 
 conn.close()
+
+# ── Load template and fill in placeholders ───────────────────────
+with open("report_template.html") as f:
+    template = f.read()
+
+report = (template
+    .replace("{{DATE}}",         time_start[0:10])
+    .replace("{{TIME_START}}",   time_start[11:19])
+    .replace("{{TIME_END}}",     time_end[11:19])
+    .replace("{{TOTAL_FRAMES}}", str(total_frames))
+    .replace("{{TX_SUCCESS}}",   str(tx_success))
+    .replace("{{TOTAL_ERRORS}}", str(total_errors))
+    .replace("{{ERROR_PCT}}",    str(round(total_errors / total_frames * 100, 1)))
+    .replace("{{PRES_MIN}}",     str(round(pres_min, 0))[:-2])
+    .replace("{{PRES_MAX}}",     str(round(pres_max, 0))[:-2])
+    .replace("{{TEMP_MIN}}",     str(round(temp_min, 1)))
+    .replace("{{TEMP_MAX}}",     str(round(temp_max, 1)))
+    .replace("{{TEMP_AVG}}",     str(round(temp_avg, 1)))
+    .replace("{{BATT_MIN}}",     str(round(batt_min, 2)))
+    .replace("{{BATT_MAX}}",     str(round(batt_max, 2)))
+    .replace("{{BATT_PCT_MIN}}", str(batt_pct_min))
+    .replace("{{BATT_PCT_MAX}}", str(batt_pct_max))
+    .replace("{{CPU_MIN}}",      str(round(cpu_min, 1)))
+    .replace("{{CPU_MAX}}",      str(round(cpu_max, 1)))
+    .replace("{{HUM_MIN}}",      str(round(hum_min, 2)))
+    .replace("{{HUM_MAX}}",      str(round(hum_max, 2)))
+    .replace("{{ERROR_LOG_HTML}}", error_html)
+    .replace("{{LABELS}}",       json.dumps(labels))
+    .replace("{{PRESSURE}}",     json.dumps(pressure))
+    .replace("{{TEMP}}",         json.dumps(temp))
+    .replace("{{BATT}}",         json.dumps(batt))
+    .replace("{{CPU}}",          json.dumps(cpu))
+    .replace("{{HUMID}}",        json.dumps(humidity))
+)
+
+with open("ATLAS1_Flight_Report.html", "w") as f:
+    f.write(report)
+
+print("Report written to ATLAS1_Flight_Report.html")
+print("Open it in any web browser to view.")
