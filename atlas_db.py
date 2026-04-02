@@ -118,6 +118,7 @@ cursor.execute("""
 """)
 
 # ── Insert data ──────────────────────────────────────────────────
+#inserting data to database
 
 for r in records:
     sid = r["sequence_id"]
