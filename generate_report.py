@@ -50,6 +50,8 @@ print(f"  Errors: {total_errors}")
 # ── Time series data for charts ──────────────────────────────────
 
 #quering what we currently have by power and pi health, based on every 5th sequence
+#NOTE we are doing every 5th sequence if we wanted all 900 we can do that just this
+#section would need change
 cursor.execute("""
     SELECT
         e.sequence_id,
@@ -82,5 +84,29 @@ labels = [t[11:19] for t in timestamps]
 print(f"\nChart data gathered: {len(chart_rows)} points")
 print(f"  First label: {labels[0]}")
 print(f"  Last label:  {labels[-1]}")
+
+# ── Error log data ───────────────────────────────────────────────
+
+cursor.execute("""
+    SELECT sequence_id, timestamp_utc, error_type, error_message
+    FROM errors
+    ORDER BY sequence_id ASC
+""")
+
+error_rows = cursor.fetchall()
+
+# Pull just the time part from the timestamp for display
+error_log = []
+for row in error_rows:
+    error_log.append({
+        "seq":     row[0],
+        "time":    row[1][11:19],
+        "type":    row[2],
+        "message": row[3][:80]
+    })
+
+print(f"\nError log gathered: {len(error_log)} entries")
+print(f"  First error at seq {error_log[0]['seq']} ({error_log[0]['time']})")
+print(f"  Last error at seq  {error_log[-1]['seq']} ({error_log[-1]['time']})")
 
 conn.close()
