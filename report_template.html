@@ -322,6 +322,11 @@
         <div class="stat-value">{{HUM_MIN}}–{{HUM_MAX}}</div>
         <div class="stat-sub">%</div>
       </div>
+      <div class="stat-card">
+        <div class="stat-label">Peak Altitude (est.)</div>
+        <div class="stat-value">{{ALT_MAX_M}} m</div>
+        <div class="stat-sub">~{{ALT_MAX_FT}} ft · barometric est.<br>P0 = {{P0_LAUNCH}} hPa at launch</div>
+      </div>
     </div>
   </section>
 
@@ -348,6 +353,10 @@
         <div class="chart-title">Humidity (%)</div>
         <div class="chart-wrap"><canvas id="humidChart"></canvas></div>
       </div>
+      <div class="chart-card">
+        <div class="chart-title">Altitude — barometric est. (m above launch site)</div>
+        <div class="chart-wrap"><canvas id="altChart"></canvas></div>
+      </div>
     </div>
   </section>
 
@@ -367,6 +376,7 @@
           <li><span>temperature_c</span><span class="field-type">REAL</span></li>
           <li><span>humidity_pct</span><span class="field-type">REAL</span></li>
           <li><span>pressure_hpa</span><span class="field-type">REAL</span></li>
+          <li><span>altitude_m_est</span><span class="field-type">REAL</span></li>
         </ul>
         <div class="schema-rows">972 rows</div>
       </div>
@@ -469,6 +479,7 @@ const TEMP     = {{TEMP}};
 const BATT     = {{BATT}};
 const CPU      = {{CPU}};
 const HUMID    = {{HUMID}};
+const ALTITUDE = {{ALTITUDE}};
 
 const defaults = {
   responsive: true,
@@ -514,6 +525,7 @@ makeChart('tempChart',     TEMP,     '#ff6b35');
 makeChart('battChart',     BATT,     '#ffb347');
 makeChart('cpuChart',      CPU,      '#7cfc6a');
 makeChart('humidChart',    HUMID,    '#a78bfa');
+makeChart('altChart',      ALTITUDE, '#00d4ff');
 </script>
 
 </body>

@@ -1,32 +1,50 @@
-import sqlite3 #SQL library
-import json #json library
+import sqlite3
+import json
 
-#establishing dayabase
+# connect to database
 conn = sqlite3.connect("ATLAS1_Flight_20260327.db")
-cursor = conn.cursor() #creating cursor to sort
+cursor = conn.cursor()
 
-# ── Readinf the JSONL file ──────────────────────────────────────────
+# ── Reading the JSONL file ──────────────────────────────────────────
 records = []
 with open("ATLAS1_Flight_Raw_20260327.jsonl") as f:
     for line in f:
         records.append(json.loads(line))
 
+# ── Ground pressure baseline (average of first 10 records) ──────────
+# We use the actual launch-site pressure instead of the standard 1013.25 hPa
+# so that altitude is relative to the launch site, not sea level.
+first_10_pressures = [
+    records[i]["environment"]["pressure_hpa"]
+    for i in range(min(10, len(records)))
+]
+P0_LAUNCH = sum(first_10_pressures) / len(first_10_pressures)
+print(f"Launch ground pressure (P0): {round(P0_LAUNCH, 2)} hPa  (avg of first {len(first_10_pressures)} records)")
+
+def pressure_to_alt(p_hpa):
+    """
+    Barometric altitude estimate above launch site.
+    Uses actual launch-site pressure as baseline instead of
+    standard atmosphere (1013.25 hPa) for better accuracy.
+    Returns metres.
+    """
+    return 44330 * (1 - (p_hpa / P0_LAUNCH) ** 0.1903)
+
 # ── Create tables ────────────────────────────────────────────────
-#the following code creates table to sort into environemnt, light, imu, power, pi health,
-#radio, errors, images
-#note first launch no images were succesfully taken
-#environment table
+# environment table — now includes altitude_m_est
 cursor.execute("""
     CREATE TABLE IF NOT EXISTS environment (
-        id            INTEGER PRIMARY KEY,
-        sequence_id   INTEGER,
-        timestamp_utc TEXT,
-        temperature_c REAL,
-        humidity_pct  REAL,
-        pressure_hpa  REAL
+        id              INTEGER PRIMARY KEY,
+        sequence_id     INTEGER,
+        timestamp_utc   TEXT,
+        temperature_c   REAL,
+        humidity_pct    REAL,
+        pressure_hpa    REAL,
+        altitude_m_est  REAL  -- barometric estimate above launch site (NOT GPS)
     )
 """)
-#light table
+
+# light table
 cursor.execute("""
     CREATE TABLE IF NOT EXISTS light (
         id                INTEGER PRIMARY KEY,
@@ -39,7 +57,8 @@ cursor.execute("""
         ambient_light_raw REAL
     )
 """)
-#imu table
+
+# imu table
 cursor.execute("""
     CREATE TABLE IF NOT EXISTS imu (
         id            INTEGER PRIMARY KEY,
@@ -53,7 +72,8 @@ cursor.execute("""
         gyro_z        REAL
     )
 """)
-#power table
+
+# power table
 cursor.execute("""
     CREATE TABLE IF NOT EXISTS power (
         id            INTEGER PRIMARY KEY,
@@ -66,7 +86,8 @@ cursor.execute("""
         remaining_min INTEGER
     )
 """)
-#pi_health table
+
+# pi_health table
 cursor.execute("""
     CREATE TABLE IF NOT EXISTS pi_health (
         id               INTEGER PRIMARY KEY,
@@ -82,7 +103,8 @@ cursor.execute("""
         throttled_now    INTEGER
     )
 """)
-#radio table
+
+# radio table
 cursor.execute("""
     CREATE TABLE IF NOT EXISTS radio (
         id            INTEGER PRIMARY KEY,
@@ -95,7 +117,8 @@ cursor.execute("""
         frags_sent    INTEGER
     )
 """)
-#errors table
+
+# errors table
 cursor.execute("""
     CREATE TABLE IF NOT EXISTS errors (
         id            INTEGER PRIMARY KEY,
@@ -105,7 +128,8 @@ cursor.execute("""
         error_message TEXT
     )
 """)
-#images table
+
+# images table
 cursor.execute("""
     CREATE TABLE IF NOT EXISTS images (
         id            INTEGER PRIMARY KEY,
@@ -118,20 +142,21 @@ cursor.execute("""
 """)
 
 # ── Insert data ──────────────────────────────────────────────────
-#inserting data to database
-
 for r in records:
     sid = r["sequence_id"]
     ts  = r["timestamp_utc"]
 
-    # environment (already exists, skip if populated)
+    # environment — includes altitude estimate
+    alt_est = pressure_to_alt(r["environment"]["pressure_hpa"])
     cursor.execute("""
-        INSERT OR IGNORE INTO environment (sequence_id, timestamp_utc, temperature_c, humidity_pct, pressure_hpa)
-        VALUES (?, ?, ?, ?, ?)
+        INSERT OR IGNORE INTO environment
+            (sequence_id, timestamp_utc, temperature_c, humidity_pct, pressure_hpa, altitude_m_est)
+        VALUES (?, ?, ?, ?, ?, ?)
     """, (sid, ts,
           r["environment"]["temperature_c"],
           r["environment"]["humidity_pct"],
-          r["environment"]["pressure_hpa"]))
+          r["environment"]["pressure_hpa"],
+          round(alt_est, 1)))
 
     # light
     cursor.execute("""
@@ -170,7 +195,8 @@ for r in records:
     # pi_health
     pp = r["pi_health"]["pi_power"]
     cursor.execute("""
-        INSERT INTO pi_health (sequence_id, timestamp_utc, cpu_temp_c, uptime_s, mem_total_mb, mem_free_mb, mem_available_mb, disk_free_mb, undervoltage_now, throttled_now)
+        INSERT INTO pi_health (sequence_id, timestamp_utc, cpu_temp_c, uptime_s, mem_total_mb,
+                               mem_free_mb, mem_available_mb, disk_free_mb, undervoltage_now, throttled_now)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (sid, ts,
           r["pi_health"]["cpu_temp_c"],
@@ -211,11 +237,19 @@ for r in records:
 
 conn.commit()
 
-#Verifying everything was inserted
-print("Table row counts:")
+# Verify everything was inserted
+print("\nTable row counts:")
 for table in ["environment", "light", "imu", "power", "pi_health", "radio", "errors", "images"]:
     cursor.execute(f"SELECT COUNT(*) FROM {table}")
     count = cursor.fetchone()[0]
     print(f"  {table}: {count} rows")
+
+# Show altitude range as a sanity check
+cursor.execute("SELECT MIN(altitude_m_est), MAX(altitude_m_est) FROM environment")
+alt_min, alt_max = cursor.fetchone()
+print(f"\nAltitude estimate range: {round(alt_min)} m → {round(alt_max)} m above launch site")
+print(f"  ({round(alt_max * 3.28084)} ft peak)")
+print(f"\nNote: altitude_m_est is a barometric estimate using P0={round(P0_LAUNCH, 2)} hPa.")
+print("      It is NOT GPS-derived. Accuracy degrades above ~11,000 m.")
 
 conn.close()
