@@ -1,37 +1,77 @@
-SQL database created, inconsideration of any potential future runs to add to this 
-current data.
+# ATLAS-1 Flight Data (2026-03-27)
 
-ATLAS-1 Flight Data · 2026-03-27
-=================================
+Telemetry from the ATLAS-1 high-altitude balloon flight (UNLVCUBE1), loaded into a SQLite database and summarized in an HTML report.
 
-FILES
------
-ATLAS1_Flight_Raw_20260327.jsonl   Raw telemetry from the flight. Don't edit this.
-ATLAS1_Flight_20260327.db          SQLite database with all flight data organized by sensor.
-atlas_db.py                        Builds the database from the JSONL file.
-generate_report.py                 Generates the HTML report from the database.
-report_template.html               Template used by generate_report.py. Don't open directly.
-ATLAS1_Flight_Report.html          The actual report. Open this in a browser.
-query_db.py                        Example single-table queries.
-query_join.py                      Example queries that combine multiple tables.
+The flight lasted about 34 minutes (21:13 to 21:47 UTC). It produced 972 telemetry records and climbed to an estimated 15,500 m above the launch site.
 
+## Folder layout
 
-TO REBUILD THE DATABASE
------------------------
-rm ATLAS1_Flight_20260327.db     ---this clears database
-python3 atlas_db.py
+```
+data/
+  raw/ATLAS1_Flight_Raw_20260327.jsonl   raw telemetry from the flight (do not edit)
+  ATLAS1_Flight_20260327.db              SQLite database built from the raw data
+src/
+  build_db.py                            builds the database from the raw data
+  generate_report.py                     builds the HTML report from the database
+templates/
+  report_template.html                   report layout with {{PLACEHOLDERS}} for the data
+report/
+  ATLAS1_Flight_Report.html              the finished report: open this in a browser
+  css/report.css                         report styles
+  js/charts.js                           draws the report charts
+examples/
+  query_single_table.py                  example queries on one table
+  query_joins.py                         example queries joining several tables
+```
 
+## Running it
 
-TO REGENERATE THE REPORT
-------------------------
-python3 generate_report.py
+You need Python 3. Nothing else needs to be installed. The scripts work from any folder.
 
-Then open ATLAS1_Flight_Report.html in a browser.
-Do not open report_template.html — that one has no data in it.
+Rebuild the database:
 
+```
+python3 src/build_db.py
+```
 
-REQUIREMENTS
-------------
-Python 3 (nothing extra to install)
-Internet connection when viewing the report (loads charts from CDN)
-Optional: DB Browser for SQLite at sqlitebrowser.org to browse the .db file visually
+You can rerun it safely. Records already in the database are skipped, not duplicated.
+
+Rebuild the report:
+
+```
+python3 src/generate_report.py
+```
+
+Then open `report/ATLAS1_Flight_Report.html` in a browser. The charts load Chart.js from the internet, so viewing them needs a connection.
+
+To change the report's text or layout, edit `templates/report_template.html`, then run the report script again. The report file itself is overwritten on every run.
+
+To use a different flight's file, pass the paths:
+
+```
+python3 src/build_db.py --jsonl data/raw/OTHER.jsonl --db data/OTHER.db
+python3 src/generate_report.py --db data/OTHER.db --out report/OTHER_Report.html
+```
+
+## Database
+
+Each sensor has its own table. All tables share `sequence_id`, the record number from the raw file, so they can be joined on it.
+
+| Table | Contents |
+|---|---|
+| `environment` | temperature, humidity, pressure, and estimated altitude |
+| `light` | lux, infrared, visible, and UV readings |
+| `imu` | acceleration and gyroscope readings (x, y, z) |
+| `power` | battery voltage, current, and charge |
+| `pi_health` | Raspberry Pi CPU temperature, memory, disk, and power flags |
+| `radio` | radio transmission status |
+| `errors` | one row per error; this flight had 81, all camera timeouts |
+| `images` | camera capture attempts (none succeeded on this flight) |
+| `flight_meta` | values computed during the build, such as the launch pressure |
+
+Notes:
+
+- `altitude_m_est` is a barometric estimate, not GPS. It uses the average pressure of the first 10 records as the ground level, so it is height above the launch site, not above sea level. Accuracy drops above about 11,000 m.
+- The raw data's `alerts` field is not stored. It was empty for every record of this flight, and `build_db.py` prints a warning if a future flight has any alerts.
+
+To browse the database visually, open the `.db` file in [DB Browser for SQLite](https://sqlitebrowser.org).

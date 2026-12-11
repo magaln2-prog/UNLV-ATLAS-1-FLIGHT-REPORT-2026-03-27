@@ -1,6 +1,10 @@
 import sqlite3 #importing SQL library
+from pathlib import Path
 
-conn = sqlite3.connect("ATLAS1_Flight_20260327.db") #connceting to SQL database
+# The database lives in data/, one folder up from examples/.
+DB_PATH = Path(__file__).resolve().parent.parent / "data" / "ATLAS1_Flight_20260327.db"
+
+conn = sqlite3.connect(DB_PATH) #connceting to SQL database
 cursor = conn.cursor() #cursor to sort
 
 #executing query? limit is only the 5 first rows, can be changed
