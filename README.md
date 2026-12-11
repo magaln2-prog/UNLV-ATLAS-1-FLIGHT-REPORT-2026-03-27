@@ -1,8 +1,8 @@
-# ATLAS-1 Flight Data (2026-03-27)
+# UNLV ATLAS-1 Flight Report (2026-03-27)
 
-Telemetry from the ATLAS-1 high-altitude balloon flight (UNLVCUBE1), loaded into a SQLite database and summarized in an HTML report.
+Telemetry from the UNLV ATLAS-1 high-altitude balloon flight (UNLVCUBE1), loaded into a SQLite database and summarized in an HTML report.
 
-View the report online: https://magaln2-prog.github.io/SQL-Launch-1/
+View the report online: https://magaln2-prog.github.io/UNLV-ATLAS-1-FLIGHT-REPORT-2026-03-27/
 
 The flight lasted about 34 minutes (21:13 to 21:47 UTC). It produced 972 telemetry records and climbed to an estimated 15,500 m above the launch site.
 
