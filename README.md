@@ -2,6 +2,8 @@
 
 Telemetry from the ATLAS-1 high-altitude balloon flight (UNLVCUBE1), loaded into a SQLite database and summarized in an HTML report.
 
+View the report online: https://magaln2-prog.github.io/SQL-Launch-1/
+
 The flight lasted about 34 minutes (21:13 to 21:47 UTC). It produced 972 telemetry records and climbed to an estimated 15,500 m above the launch site.
 
 ## Folder layout
@@ -52,6 +54,8 @@ To use a different flight's file, pass the paths:
 python3 src/build_db.py --jsonl data/raw/OTHER.jsonl --db data/OTHER.db
 python3 src/generate_report.py --db data/OTHER.db --out report/OTHER_Report.html
 ```
+
+The online report updates automatically: when a change to `report/` is pushed to `main`, `.github/workflows/pages.yml` publishes it to GitHub Pages.
 
 ## Database
 

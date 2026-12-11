@@ -1,0 +1,40 @@
+# Publishes the report/ folder to GitHub Pages on every push to main.
+# The report page is served as the site's home page (index.html).
+name: Deploy report to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths: ["report/**", ".github/workflows/pages.yml"]
+  workflow_dispatch: # lets you run it by hand from the Actions tab
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare site folder
+        run: |
+          mkdir _site
+          cp -r report/css report/js _site/
+          cp report/ATLAS1_Flight_Report.html _site/index.html
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
